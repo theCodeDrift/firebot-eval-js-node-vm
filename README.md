@@ -1,10 +1,12 @@
 # Evaluate JavaScript (vm) for Firebot
 
-A [Firebot](https://github.com/crowbartools/Firebot) startup script that adds an **Evaluate JavaScript (vm)** effect. It runs the same code as Firebot's built-in Evaluate JavaScript, in a `node:vm` context.
+A [Firebot](https://github.com/crowbartools/Firebot) plugin that adds an **Evaluate JavaScript (vm)** effect. It runs the same code as Firebot's built-in Evaluate JavaScript, in a `node:vm` context.
 
 Firebot's own effect runs every evaluation in a hidden `BrowserWindow` on a freshly named session partition, and Electron never frees a partition ([crowbartools/Firebot#2950](https://github.com/crowbartools/Firebot/issues/2950)). Run it often enough (a loop, or a trigger on every chat message) and it leaks tens of thousands of handles. Eventually every Chromium surface on the machine stops working, OBS browser sources included. This effect gives each run its own `node:vm` context, which is garbage collected like any other object once the run finishes.
 
 ## Installing
+
+This needs Firebot 5.67 or later, which introduced the plugin format. Version 1.x of this project was a legacy startup script and still works on older Firebot.
 
 Build the bundle:
 
@@ -13,15 +15,19 @@ pnpm install
 pnpm build
 ```
 
-That writes `dist/firebot-eval-js-node-vm.js` and copies it into `~/Library/Application Support/Firebot/v5/profiles/Main/scripts` if that folder exists. Set `FIREBOT_SCRIPTS_DIR` to copy it somewhere else, such as the profile on your streaming machine:
+That writes `dist/firebot-eval-js-node-vm.js` and copies it into the scripts folder of the Firebot profile you last logged into, if that folder exists. If Firebot is running, the build then asks it to reload the plugin. Set `FIREBOT_SCRIPTS_DIR` to copy it somewhere else, such as the profile on your streaming machine:
 
 ```bash
 FIREBOT_SCRIPTS_DIR="/path/to/Firebot/v5/profiles/Main/scripts" pnpm build
 ```
 
-Then in Firebot, go to **Settings → Scripts**, turn on custom scripts, add `firebot-eval-js-node-vm.js` as a **startup script**, and restart Firebot.
+Then add `firebot-eval-js-node-vm.js` as a plugin in Firebot.
 
-If you installed this from ohai as `ohai-eval-js.js`, remove that file from the startup scripts when you add this one. Both register the same effect id (`ohai:eval-js`), so effects you already set up keep working.
+### Upgrading from 1.x
+
+Replace the old `firebot-eval-js-node-vm.js` in the scripts folder with the new build under the same name and restart Firebot. Firebot works out whether a file is a plugin or a legacy script each time it loads it.
+
+If you installed this from ohai as `ohai-eval-js.js`, remove that one when you add this. Both register the same effect id (`ohai:eval-js`), so effects you already set up keep working.
 
 ## Moving a script over
 

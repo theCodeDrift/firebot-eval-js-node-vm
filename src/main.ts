@@ -1,40 +1,32 @@
-import type {
-  Firebot,
-  ScriptModules,
-} from "@crowbartools/firebot-custom-scripts-types";
+import firebot, { type Plugin } from "@crowbartools/firebot-types";
 
-import { EFFECT_ID, evalJsEffect } from "./eval-js-effect.js";
+import { evalJsEffect } from "./eval-js-effect.js";
 
 // Replaced at build time with the version in package.json.
 declare const VERSION: string;
 
-let modules: ScriptModules | undefined;
-
-// A startup script: it only registers the effect, and the effect does the
-// work. Everything registered in `run` is torn down in `stop`.
-const script: Firebot.CustomScript = {
-  getScriptManifest: () => ({
+// A Firebot plugin (5.67+). It only declares the effect: Firebot registers
+// everything under `registers` when the plugin loads and unregisters it when
+// the plugin unloads, so there is no run/stop of our own.
+//
+// `firebot` is the plugin API. Firebot supplies the module at require time;
+// the npm package is types only, so the bundle leaves it external.
+const plugin: Plugin = {
+  manifest: {
     name: "Evaluate JavaScript (vm)",
     description:
       "Evaluate JavaScript in a node:vm context, without the browser window per run that leaks in Firebot's own effect (crowbartools/Firebot#2950).",
     author: "codedrift",
     version: VERSION,
-    firebotVersion: "5",
-    startupOnly: true,
-  }),
-
-  getDefaultParameters: () => ({}),
-
-  run: (runRequest) => {
-    modules = runRequest.modules;
-    modules.effectManager.registerEffect(evalJsEffect(modules.logger));
-    modules.logger.info(`Registered ${EFFECT_ID}`);
+    repo: "https://github.com/theCodeDrift/firebot-eval-js-node-vm",
+    // Firebot renders this with the solid style, so a brand icon such as fa-js
+    // would come out blank.
+    icon: { type: "font-awesome", name: "fa-code" },
+    minimumFirebotVersion: { major: 5, minor: 67 },
   },
-
-  stop: () => {
-    modules?.effectManager.unregisterEffect(EFFECT_ID);
-    modules = undefined;
+  registers: {
+    effects: [() => evalJsEffect(firebot.logger)],
   },
 };
 
-export default script;
+export default plugin;

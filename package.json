@@ -1,6 +1,6 @@
 {
   "name": "firebot-eval-js-node-vm",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "A Firebot Evaluate JavaScript effect that runs in node:vm instead of a browser window per run.",
   "license": "MIT",
   "author": "Jakob Heuser",
@@ -21,7 +21,8 @@
     "format:check": "prettier --check ."
   },
   "devDependencies": {
-    "@crowbartools/firebot-custom-scripts-types": "^5.65.1",
+    "@crowbartools/firebot-types": "^5.67.0",
+    "@types/express": "^5.0.6",
     "@types/node": "^25.3.0",
     "esbuild": "^0.28.1",
     "prettier": "^3.8.1",

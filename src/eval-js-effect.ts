@@ -1,7 +1,6 @@
 import { format } from "node:util";
 
-import type { Effects } from "@crowbartools/firebot-custom-scripts-types/types/effects";
-import type { Logger } from "@crowbartools/firebot-custom-scripts-types/types/modules/logger";
+import type { EffectType, PluginLoggerApi } from "@crowbartools/firebot-types";
 
 import { compile, hostGlobals } from "./engine.js";
 
@@ -15,7 +14,7 @@ type Model = { code: string; parameters?: string[] };
 // keeping it means a search of the log finds both effects' lines.
 const line = (args: unknown[]) => `(evalJS vm) ${format(...args)}`;
 
-function firebotConsole(logger: Logger): Console {
+function firebotConsole(logger: PluginLoggerApi): Console {
   return {
     log: (...args: unknown[]) => logger.info(line(args)),
     info: (...args: unknown[]) => logger.info(line(args)),
@@ -28,7 +27,7 @@ function firebotConsole(logger: Logger): Console {
 // A drop-in for firebot:eval-js. The model, the options UI and the `jsResult`
 // output are the same, so moving a script over is a matter of re-adding it
 // under this effect; `$effectOutput[jsResult]` references keep working.
-export function evalJsEffect(logger: Logger): Effects.EffectType<Model> {
+export function evalJsEffect(logger: PluginLoggerApi): EffectType<Model> {
   const globals = { ...hostGlobals(firebotConsole(logger)), fetch };
 
   return {
