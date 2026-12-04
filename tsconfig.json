@@ -1,7 +1,4 @@
 {
-  // verbatimModuleSyntax stays off: @crowbartools/firebot-custom-scripts-types
-  // ships a raw .ts file (types/modules/http-server-manager.ts) with value
-  // imports of types, which that option rejects and skipLibCheck doesn't cover.
   "include": ["src", "scripts"],
   "compilerOptions": {
     "lib": ["ES2022"],
@@ -13,6 +10,7 @@
     "noEmit": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "strict": true
+    "strict": true,
+    "verbatimModuleSyntax": true
   }
 }
