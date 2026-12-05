@@ -1,0 +1,125 @@
+# Releases the plugin from main, with changesets.
+#
+# While changesets are pending, the version job keeps a "Version Packages" pull
+# request open that applies them to package.json and CHANGELOG.md. Merging that
+# pull request leaves none pending, so the release job runs: it checks and
+# builds the plugin, then creates the GitHub release vX.Y.Z at that commit with
+# the built file attached. A version that already has a release is skipped, so
+# rerunning is safe.
+#
+# Adapted from taskless/cli, MIT License, Copyright (c) 2025 Taskless. Action
+# refs are pinned to commit SHAs; the
+# trailing comment records the tag.
+
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency: release-${{ github.ref }}
+
+permissions: {}
+
+jobs:
+  version:
+    name: Version Packages PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the changeset-release/main branch
+      pull-requests: write # open or update the Version Packages PR
+    outputs:
+      hasChangesets: ${{ steps.changesets.outputs.hasChangesets }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - id: changesets
+        uses: changesets/action@a45c4d594aa4e2c509dc14a9f2b3b67ba3780d0d # v1.9.0
+        with:
+          version: pnpm bump
+          commit: "Version Packages"
+          title: "Version Packages"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  release:
+    name: Release on GitHub
+    needs: version
+    if: needs.version.outputs.hasChangesets == 'false'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the tag and release, upload the asset
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # gh authenticates from GH_TOKEN below
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - id: check
+        name: Check for an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+            echo "v$version is already released; nothing to do."
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+            echo "Will release v$version."
+          fi
+
+      - if: steps.check.outputs.release == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.check.outputs.release == 'true'
+        run: pnpm typecheck
+      - if: steps.check.outputs.release == 'true'
+        run: pnpm test
+      - if: steps.check.outputs.release == 'true'
+        run: pnpm build
+
+      - name: Create the release
+        if: steps.check.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          asset=dist/firebot-eval-js-node-vm.js
+          notes="${RUNNER_TEMP}/notes.md"
+
+          # This version's section of the changelog, without its heading.
+          awk -v heading="## ${VERSION}" '
+            $0 == heading { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "No changelog entry for ${VERSION}." > "$notes"
+          fi
+          {
+            echo
+            echo "Install: download \`firebot-eval-js-node-vm.js\` below, put it in your Firebot profile's \`scripts\` folder and add it as a plugin. Needs Firebot 5.67 or later."
+            echo
+            echo "SHA-256: \`$(sha256sum "$asset" | cut -d' ' -f1)\`"
+          } >> "$notes"
+
+          gh release create "v${VERSION}" "$asset" \
+            --target "$GITHUB_SHA" \
+            --title "v${VERSION}" \
+            --notes-file "$notes"
+          echo "### Released \`v${VERSION}\`" >> "$GITHUB_STEP_SUMMARY"
