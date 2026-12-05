@@ -8,7 +8,9 @@ Firebot's own effect runs every evaluation in a hidden `BrowserWindow` on a fres
 
 This needs Firebot 5.67 or later, which introduced the plugin format. Version 1.x of this project was a legacy startup script and still works on older Firebot.
 
-Build the bundle:
+Download `firebot-eval-js-node-vm.js` from the [latest release](https://github.com/theCodeDrift/firebot-eval-js-node-vm/releases/latest), put it in your Firebot profile's `scripts` folder, and add it as a plugin in Firebot.
+
+To build it yourself instead:
 
 ```bash
 pnpm install
@@ -21,7 +23,7 @@ That writes `dist/firebot-eval-js-node-vm.js` and copies it into the scripts fol
 FIREBOT_SCRIPTS_DIR="/path/to/Firebot/v5/profiles/Main/scripts" pnpm build
 ```
 
-Then add `firebot-eval-js-node-vm.js` as a plugin in Firebot.
+Then add `firebot-eval-js-node-vm.js` as a plugin in Firebot, if it isn't added already.
 
 ### Upgrading from 1.x
 
@@ -86,7 +88,12 @@ pnpm test           # vitest, including a test that builds the bundle and loads 
 pnpm typecheck      # tsc
 pnpm format:check   # prettier
 pnpm build          # bundle to dist/ and copy into Firebot
+pnpm changeset      # describe a change for the next release
 ```
+
+## Releasing
+
+Releases go through [changesets](https://github.com/changesets/changesets). A pull request that changes what users get includes a changeset from `pnpm changeset`. Once those land on `main`, the Release workflow keeps a "Version Packages" pull request open that bumps `package.json` and writes `CHANGELOG.md`. Merging that pull request builds the plugin and publishes it as a GitHub release, `vX.Y.Z`, with `firebot-eval-js-node-vm.js` attached.
 
 ## License
 

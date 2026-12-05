@@ -1,0 +1,65 @@
+# Warns when a pull request carries no changeset. It never blocks a merge: docs,
+# CI and chores need no release note, and the `skip-changeset` label silences
+# it. Adapted from taskless/cli, MIT License, Copyright (c) 2025 Taskless.
+
+name: Changeset
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changeset:
+    name: Changeset
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # diff against the base branch
+          persist-credentials: false
+
+      - name: Look for a changeset
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+
+          if [ "$HEAD_REF" = "changeset-release/main" ]; then
+            echo "This is the Version Packages pull request; no changeset expected."
+            exit 0
+          fi
+
+          case ",${LABELS}," in
+            *,skip-changeset,*)
+              echo "The skip-changeset label is present; no changeset expected."
+              exit 0
+              ;;
+          esac
+
+          FOUND=$(git diff --name-only --diff-filter=AM "origin/${BASE_REF}...${HEAD_SHA}" -- '.changeset/*.md' \
+            | grep -viE '/README\.md$' || true)
+          if [ -n "$FOUND" ]; then
+            echo "Changesets in this pull request:"
+            echo "$FOUND" | sed 's/^/  - /'
+            exit 0
+          fi
+
+          echo "::warning::No changeset in this pull request. If it changes what users get, run \`pnpm changeset\`. If not (docs, CI, chore), ignore this or add the \`skip-changeset\` label."
+          {
+            echo "### No changeset"
+            echo ""
+            echo "- Changes what users get: run \`pnpm changeset\` and commit the file it writes."
+            echo "- Docs, CI or chore: nothing to do. Add the \`skip-changeset\` label to silence this."
+            echo ""
+            echo "_This is a warning. It does not block the merge._"
+          } >> "$GITHUB_STEP_SUMMARY"

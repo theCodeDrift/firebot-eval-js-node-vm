@@ -21,6 +21,11 @@ pnpm test
 pnpm format:check
 ```
 
+## Releases
+
+- A change users would notice ships with a changeset (`pnpm changeset`). Don't edit `version` in `package.json` or `CHANGELOG.md` by hand: the Version Packages pull request does that, and merging it releases on GitHub (`.github/workflows/release.yml`).
+- The package is `private`: releases go to GitHub with the built file attached, never to npm.
+
 ## Git commits
 
 - Always run `git commit` with `-S`. If signing fails, offer the commit message instead.
