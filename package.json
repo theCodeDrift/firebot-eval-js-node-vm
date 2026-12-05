@@ -1,6 +1,6 @@
 {
   "name": "firebot-eval-js-node-vm",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "A Firebot Evaluate JavaScript effect that runs in node:vm instead of a browser window per run.",
   "license": "MIT",
